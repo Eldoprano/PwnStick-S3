@@ -1,0 +1,54 @@
+// Run from the repository root with Playwright and Chromium installed.
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+
+async function test(browser) {
+    const page = await browser.newPage({ hasTouch: true, viewport: { width: 740, height: 360 } });
+    page.setDefaultTimeout(4000);
+    const body = fs.readFileSync('src/GamePage.h', 'utf8').split('R"game(')[1].split(')game"')[0];
+    await page.route('http://test/game', route => route.fulfill({ contentType: 'text/html', body }));
+    let last;
+    await page.routeWebSocket('ws://test/ws', ws => ws.onMessage(message => {
+        if (message === 'G:join') {
+            ws.send('G:1:USB');
+            ws.send('Mode:usb:1');
+        } else last = message;
+    }));
+    await page.goto('http://test/game');
+    await page.waitForSelector('text=Player 1');
+    const session = await page.context().newCDPSession(page);
+    async function point(selector, x, y, id) {
+        const box = await page.locator(selector).boundingBox();
+        return { x: box.x + x * box.width, y: box.y + y * box.height, id };
+    }
+    const diagonal = await point('#directions', .8, .2, 1);
+    const left = await point('#directions', .1, .5, 1);
+    const a = await point('#face .right', .5, .5, 2);
+    for (const [type, touchPoints, expected] of [
+        ['touchStart', [diagonal, a], 'G:019'],
+        ['touchMove', [left, a], 'G:014'],
+        ['touchEnd', [], 'G:000'],
+        ['touchStart', [a], 'G:010'],
+        ['touchCancel', [], 'G:000']
+    ]) {
+        await session.send('Input.dispatchTouchEvent', { type, touchPoints });
+        for (let i = 0; last !== expected && i < 25; i++) await page.waitForTimeout(20);
+        assert.equal(last, expected);
+    }
+    await page.click('#full');
+    await page.waitForSelector('text=Restore');
+    for (const [width, height] of [[320,568], [844,390], [568,320], [390,844]]) {
+        await page.setViewportSize({ width, height });
+        assert(await page.evaluate(() => Array.from(document.querySelectorAll('[data-bit]')).every(b => {
+            const r = b.getBoundingClientRect();
+            return r.right <= innerWidth && r.bottom <= innerHeight && r.width >= 40;
+        })));
+    }
+}
+
+(async () => {
+    const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+    try { await test(browser); }
+    finally { await browser.close(); }
+})();

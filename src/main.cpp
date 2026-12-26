@@ -4,6 +4,8 @@
 #include <AsyncTCP.h>
 #include <ESPAsyncWebServer.h>
 #include "HidDriver.h"
+#include "GamePads.h"
+#include "GamePage.h"
 #include "UsbHidDriver.h"
 #include "BleHidDriver.h"
 
@@ -124,6 +126,7 @@ input[type=number] { background:#000; color:#0f0; border:1px solid #0f0; width:4
 </style>
 </head>
 <body>
+<div id="playing" hidden style="padding:6px;color:#65e8cc">Game in progress · Remote paused</div>
 <div id="modal">
     <div class="modal-header">
         <button id="m-win-os" class="toggled" onclick="os='win';wsS('O:win');uM()">WIN</button>
@@ -142,6 +145,7 @@ input[type=number] { background:#000; color:#0f0; border:1px solid #0f0; width:4
         <button id="mod-shift" onmousedown="mD('shift',this)" onmouseup="mU('shift',this)">SHIFT</button>
         <button onclick="oM()" style="background:#050;border-color:#0f0;color:#fff;flex:3">MACROS</button>
     </div>
+    <button style="flex:none;width:100%;color:#65e8cc" onclick="location.href='/game'">GAMEPAD · 1–2 PLAYERS</button>
     <textarea id="ta" placeholder="Type here..."></textarea>
     <div id="pad-wrap">
         <div id="pad" style="flex:1; background:#0a0a0a; border:1px solid #333; display:flex; align-items:center; justify-content:center; color:#222; border-radius:8px 8px 0 0; font-weight:bold; font-size:20px; touch-action:none;">TRACKPAD</div>
@@ -233,6 +237,15 @@ ta.oninput=e=>{ if(e.inputType==='insertFromPaste'||ta.value.length>1){wsS('V:'+
 // Trackpad - Fixed Relative Drag with Sensitivity + Multi-touch Right Click
 
 ws.onmessage = e => {
+    if(typeof e.data === 'string' && e.data.startsWith('Mode:')) {
+        const [,transport,playing] = e.data.split(':');
+        const toggle = document.getElementById('tgl-ble');
+        toggle.classList.toggle('toggled',transport==='ble');
+        toggle.innerText = transport==='ble'?'ON':'OFF';
+        toggle.disabled = playing==='1';
+        document.getElementById('playing').hidden = !toggle.disabled;
+        return;
+    }
     if(typeof e.data === 'string' && e.data.startsWith('B:')) {
         let devs = JSON.parse(e.data.substring(2));
         let bl = document.getElementById('ble-list');
@@ -546,6 +559,37 @@ void setup_lcd() {
     esp_lcd_panel_disp_on_off(panel_handle, true); pinMode(PIN_NUM_BCKL, OUTPUT); digitalWrite(PIN_NUM_BCKL, 0);
 }
 
+GamePads pads;
+SemaphoreHandle_t padLock;
+
+// AsyncTCP serializes socket events. The loop also expires silent clients.
+bool handlePad(AsyncWebSocketClient* client, void* arg, uint8_t* data, size_t len) {
+    auto* frame = static_cast<AwsFrameInfo*>(arg);
+    if (frame->opcode == WS_TEXT && frame->final && !frame->index && len == 3 &&
+        frame->len == len && !memcmp(data, "U:1", 3)) {
+        client->text(String("Mode:") + (isBleMode ? "ble:" : "usb:") + (pads.active() ? "1" : "0"));
+    }
+    if (frame->opcode != WS_TEXT || !frame->final || frame->index || frame->len != len ||
+        len < 2 || memcmp(data, "G:", 2)) return pads.active();
+
+    uint32_t id = client->id();
+    if (len == 6 && !memcmp(data + 2, "join", 4)) {
+        if (!pads.active()) activeDriver->releaseAll();
+        int player = pads.join(id, millis());
+        client->text(String("G:") + player + (isBleMode ? ":BLE" : ":USB"));
+    } else if (len == 5) {
+        uint16_t mask = 0;
+        for (int i = 2; i < 5; ++i) {
+            char c = data[i];
+            if (c >= '0' && c <= '9') mask = mask * 16 + c - '0';
+            else if (c >= 'a' && c <= 'f') mask = mask * 16 + c - 'a' + 10;
+            else return true;
+        }
+        if (!pads.update(id, mask, millis(), *activeDriver)) client->text("G:expired");
+    }
+    return true;
+}
+
 void setup() {
     Serial.begin(115200);
     FastLED.addLeds<WS2812, LED_DI_PIN, GRB>(leds, NUM_LEDS);
@@ -557,12 +601,23 @@ void setup() {
     setHidMode(false);
     setup_lcd();
     for(int i=0; i<15; i++) gif_storage[i] = NULL;
+    padLock = xSemaphoreCreateMutex();
     ws.onEvent([](AsyncWebSocket *server, AsyncWebSocketClient *client, AwsEventType type, void *arg, uint8_t *data, size_t len){
-        if(type == WS_EVT_DATA) handleWebSocketMessage(arg, data, len);
-        else if(type == WS_EVT_DISCONNECT) { user_on_site = false; }
+        if (type == WS_EVT_DATA) {
+            xSemaphoreTake(padLock, portMAX_DELAY);
+            bool handled = handlePad(client, arg, data, len);
+            xSemaphoreGive(padLock);
+            if (!handled) handleWebSocketMessage(arg, data, len);
+        } else if (type == WS_EVT_DISCONNECT) {
+            xSemaphoreTake(padLock, portMAX_DELAY);
+            pads.cleanup(millis(), *activeDriver, client->id());
+            xSemaphoreGive(padLock);
+            user_on_site = false;
+        }
     });
     server.addHandler(&ws);
     server.on("/generate_204", [](AsyncWebServerRequest *request){ request->redirect("http://192.168.4.1/"); });
+    server.on("/game", HTTP_GET, [](AsyncWebServerRequest *request){ request->send_P(200, "text/html", gamePage); });
     server.on("/", HTTP_GET, [](AsyncWebServerRequest *request){ request->send_P(200, "text/html", index_html); });
     server.onNotFound([](AsyncWebServerRequest *request){ request->redirect("http://192.168.4.1/"); });
     server.begin();
@@ -570,6 +625,16 @@ void setup() {
 }
 
 void loop() {
+    static bool playing = false;
+    if (xSemaphoreTake(padLock, 0) == pdTRUE) {
+        if (pads.active()) pads.cleanup(millis(), *activeDriver);
+        bool current = pads.active();
+        xSemaphoreGive(padLock);
+        if (playing != current) {
+            playing = current;
+            ws.textAll(String("Mode:") + (isBleMode ? "ble:" : "usb:") + (playing ? "1" : "0"));
+        }
+    }
     dnsServer.processNextRequest(); ws.cleanupClients();
     static uint32_t last = 0; if(millis() - last > 50) { last = millis(); updateDisplay(); }
 }

@@ -26,6 +26,23 @@ Built specifically for the **LILYGO® T-Dongle-S3** (ESP32-S3). It lets you cont
 ### 3. Media Beaming Engine
 *   **Image & GIF Uploader:** Upload, crop, and beam static images or animated GIFs directly from your browser to the dongle's LCD screen. Full support for zooming, rotating, and panning before uploading.
 
+### 4. Phone gamepads for one or two players
+
+Connect each phone to **PwnStick** over Wi-Fi. Open **http://192.168.4.1/game** in a regular browser or tap **Gamepad** on the remote. USB is the default PC connection. For Bluetooth, pair the PC and select BLE Mode before anyone joins. Both phones still use Wi-Fi.
+
+The first two pages get Player 1 and Player 2. Check the number after reconnecting. Rotate to landscape and tap **Fullscreen** where supported. Slide across the D-pad for diagonals and hold multiple buttons at once. Exit on both phones to resume the keyboard, trackpad and other remote commands. A hidden page gives up its slot. A silent connection times out after 1.5 seconds.
+
+In your emulator, select keyboard input for both players and bind the buttons below. Numbers use the top row. The PC sees one keyboard with six simultaneous keys total. Additional held buttons take effect as keys free up.
+
+| Control | Player 1 | Player 2 |
+| --- | --- | --- |
+| Up / Down / Left / Right | W / S / A / D | 8 / 5 / 4 / 6 |
+| A / B / X / Y | K / J / I / U | H / G / Y / T |
+| L / R | M / N | F / R |
+| Select / Start | 1 / 2 | 9 / 0 |
+
+**Security:** The existing access point has no password. Anyone nearby can join, and the regular remote can control your PC when no gamepad is active. Use only in a trusted setting.
+
 ---
 
 ## Installation
