@@ -32,7 +32,13 @@ Connect each phone to **PwnStick** over Wi-Fi. Open **http://192.168.4.1/game** 
 
 The first two pages get Player 1 and Player 2. Check the number after reconnecting. Rotate to landscape and tap **Fullscreen** where supported. Slide across the D-pad for diagonals and hold multiple buttons at once. Exit on both phones to resume the keyboard, trackpad and other remote commands. A hidden page gives up its slot. A silent connection times out after 1.5 seconds.
 
-In your emulator, select keyboard input for both players and bind the buttons below. Numbers use the top row. The PC sees one keyboard with six simultaneous keys total. Additional held buttons take effect as keys free up.
+Choose a layout on each phone using the menu above the controls.
+
+- **Classic** uses the D-pad, A/B/X/Y, shoulders, Select and Start.
+- **Retro** keeps the D-pad, two larger A/B buttons, Select and Start.
+- **Analog · USB** sends a real stick and eight buttons through the player's USB HID gamepad. Choose a generic gamepad in your emulator and bind X/Y and buttons 1–8 (A, B, X, Y, L, R, Select, Start). Some systems number buttons from 0. Move from the center toward the rim for progressively stronger input. The center has a small dead zone and releasing the stick returns it to neutral. Each axis spans −127 to +127. The Bluetooth driver supports only the digital layouts.
+
+For Classic and Retro, select keyboard input in your emulator and bind the buttons below. Numbers use the top row. The PC sees one keyboard with six simultaneous keys total. Additional held buttons take effect as keys free up.
 
 | Control | Player 1 | Player 2 |
 | --- | --- | --- |

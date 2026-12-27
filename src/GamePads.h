@@ -1,10 +1,13 @@
 #pragma once
 #include <stdint.h>
 
+bool sendStick(int player, int8_t x, int8_t y, uint8_t buttons);
+
 // Bit order: up down left right A B X Y L R Select Start.
 class GamePads {
     struct Seat {
         uint32_t id = 0, seen = 0;
+        bool needsCenter = false;
         uint16_t held = 0, sent = 0;
     } seats[2];
 
@@ -55,13 +58,22 @@ public:
     }
 
     template<class Keyboard>
-    bool update(uint32_t id, uint16_t mask, uint32_t now, Keyboard& keyboard) {
+    bool update(uint32_t id, uint16_t mask, uint32_t now, Keyboard& keyboard,
+                bool analog = false, int8_t x = 0, int8_t y = 0) {
         for (auto& seat : seats) {
             if (seat.id != id) continue;
             seat.seen = now;
+            uint8_t buttons = mask >> 4;
+            if (analog) mask = 0;
             if (seat.held != mask) {
                 seat.held = mask;
                 sync(keyboard);
+            }
+            if (analog) {
+                sendStick(&seat - seats, x, y, buttons);
+                seat.needsCenter = true;
+            } else if (seat.needsCenter) {
+                seat.needsCenter = !sendStick(&seat - seats, 0, 0, 0);
             }
             return true;
         }
@@ -74,7 +86,12 @@ public:
         for (auto& seat : seats) {
             if (seat.id && (seat.id == disconnected || now - seat.seen >= 1500)) {
                 seat.id = seat.held = 0;
+                seat.seen = now - 30;
                 changed = true;
+            }
+            if (!seat.id && seat.needsCenter && now - seat.seen >= 30) {
+                seat.needsCenter = !sendStick(&seat - seats, 0, 0, 0);
+                seat.seen = now;
             }
         }
         if (changed) sync(keyboard);

@@ -577,15 +577,25 @@ bool handlePad(AsyncWebSocketClient* client, void* arg, uint8_t* data, size_t le
         if (!pads.active()) activeDriver->releaseAll();
         int player = pads.join(id, millis());
         client->text(String("G:") + player + (isBleMode ? ":BLE" : ":USB"));
-    } else if (len == 5) {
-        uint16_t mask = 0;
-        for (int i = 2; i < 5; ++i) {
+    } else if (len == 5 || (len == 9 && !isBleMode)) {
+        // Three hex digits for buttons, optionally two biased bytes for X/Y.
+        uint32_t mask = 0;
+        for (size_t i = 2; i < len; ++i) {
             char c = data[i];
             if (c >= '0' && c <= '9') mask = mask * 16 + c - '0';
             else if (c >= 'a' && c <= 'f') mask = mask * 16 + c - 'a' + 10;
             else return true;
         }
-        if (!pads.update(id, mask, millis(), *activeDriver)) client->text("G:expired");
+        bool analog = len == 9;
+        int x = 0, y = 0;
+        if (analog) {
+            x = ((mask >> 8) & 255) - 127;
+            y = (mask & 255) - 127;
+            if (x > 127 || y > 127) return true;
+            mask >>= 16;
+        }
+        if (!pads.update(id, mask, millis(), *activeDriver, analog, x, y))
+            client->text("G:expired");
     }
     return true;
 }
@@ -628,6 +638,7 @@ void loop() {
     static bool playing = false;
     if (xSemaphoreTake(padLock, 0) == pdTRUE) {
         if (pads.active()) pads.cleanup(millis(), *activeDriver);
+        else pads.cleanup(millis(), usbDriver);
         bool current = pads.active();
         xSemaphoreGive(padLock);
         if (playing != current) {

@@ -36,6 +36,21 @@ async function test(browser) {
         for (let i = 0; last !== expected && i < 25; i++) await page.waitForTimeout(20);
         assert.equal(last, expected);
     }
+    assert.equal(await page.locator('#directions svg').count(), 4);
+    await page.selectOption('#layout', 'retro');
+    assert.equal(await page.locator('#face button:visible').count(), 2);
+    await page.selectOption('#layout', 'analog');
+    const partial = await point('#directions', .211, .5, 1);
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [partial, a] });
+    await page.waitForTimeout(950);
+    assert.equal(last, 'G:010267f'); // X = 38 - 127 = -89, Y = 0
+    assert.equal(await page.evaluate(() => getSelection().toString()), '');
+    assert(await page.evaluate(() => ['contextmenu','dragstart','selectstart'].every(type =>
+        !document.querySelector('#face .right').dispatchEvent(new Event(type, {bubbles:true,cancelable:true})))));
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForTimeout(100);
+    assert.equal(last, 'G:0007f7f');
+    await page.selectOption('#layout', 'classic');
     await page.click('#full');
     await page.waitForSelector('text=Restore');
     for (const [width, height] of [[320,568], [844,390], [568,320], [390,844]]) {
