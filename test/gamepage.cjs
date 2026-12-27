@@ -17,8 +17,23 @@ async function test(browser) {
         else if (message === 'G:join4') ws.send('G:4:USB');
         else last = message;
     }));
+    await page.addInitScript(() => {
+        window.pulses = [];
+        navigator.vibrate = ms => pulses.push(ms);
+        window.locks = [];
+        screen.orientation.lock = async mode => locks.push(mode);
+        screen.orientation.unlock = () => locks.push('unlock');
+    });
     await page.goto('http://test/game');
     await page.waitForSelector('text=Player 1');
+    await page.tap('#face .right');
+    assert.deepEqual(await page.evaluate(() => pulses), [12]);
+    await page.tap('#buzz');
+    await page.tap('#face .right');
+    assert.deepEqual(await page.evaluate(() => pulses), [12, 0]);
+    await page.reload();
+    await page.waitForSelector('text=Player 1');
+    assert.equal(await page.getAttribute('#buzz','aria-pressed'), 'false');
     await page.selectOption('#seat', '3');
     await page.waitForSelector('text=P3 busy');
     await page.selectOption('#seat', '4');
@@ -57,15 +72,33 @@ async function test(browser) {
     await page.waitForTimeout(100);
     assert.equal(last, 'G:0007f7f');
     await page.selectOption('#layout', 'classic');
+    assert.deepEqual(await page.evaluate(() => pulses), []);
+    await page.tap('#buzz');
+    await page.tap('#face .right');
+    assert.deepEqual(await page.evaluate(() => pulses), [12, 12]);
+    await page.click('#full');
+    await page.waitForFunction(() => !document.querySelector('#light').paused);
+    await page.click('#full');
+    await page.waitForFunction(() => document.querySelector('#light').hidden);
+    assert.deepEqual(await page.evaluate(() => locks), ['landscape','unlock']);
+    await page.evaluate(() => Object.defineProperty(navigator, 'wakeLock', {
+        value: {request: async type => {
+            locks.push(type);
+            return {addEventListener(){}, async release(){locks.push('released')}};
+        }}
+    }));
     await page.click('#full');
     await page.waitForSelector('text=Restore');
     for (const [width, height] of [[320,568], [844,390], [568,320], [390,844]]) {
         await page.setViewportSize({ width, height });
-        assert(await page.evaluate(() => Array.from(document.querySelectorAll('[data-bit]')).every(b => {
+        assert(await page.evaluate(() => Array.from(document.querySelectorAll('[data-bit],#buzz')).every(b => {
             const r = b.getBoundingClientRect();
             return r.right <= innerWidth && r.bottom <= innerHeight && r.width >= 40;
         })));
     }
+    await page.click('#full');
+    await page.waitForFunction(() => locks.includes('released'));
+    assert.deepEqual(await page.evaluate(() => locks.slice(2)), ['screen','landscape','released','unlock']);
 }
 
 (async () => {

@@ -38,6 +38,10 @@ Your physical keyboard and mouse remain available. For the dongle's web keyboard
 
 Rotate to landscape and tap **Fullscreen** where supported. Slide across the D-pad for diagonals and hold multiple buttons at once.
 
+Tap the vibrating phone icon beside **Start** to turn haptics off or back on. The browser remembers your choice when local storage is available. **N/A** means the browser has no vibration API. Supported phones give a short pulse on each new button press.
+
+During fullscreen play the controller requests landscape orientation and keeps the screen awake where supported. The dongle uses HTTP, so most browsers block the native screen wake lock. A small, silent looping video beside the player number may keep the screen on instead. If your phone still dims, adjust its display timeout. Exit fullscreen to stop the wake request and release the orientation lock.
+
 Choose a layout on each phone using the menu above the controls.
 
 - **Classic** uses the D-pad, A/B/X/Y, shoulders, Select and Start.
