@@ -126,7 +126,7 @@ input[type=number] { background:#000; color:#0f0; border:1px solid #0f0; width:4
 </style>
 </head>
 <body>
-<div id="playing" hidden style="padding:6px;color:#65e8cc">Game in progress · Remote paused</div>
+<div id="playing" hidden style="padding:6px;color:#65e8cc">Game in progress</div>
 <div id="modal">
     <div class="modal-header">
         <button id="m-win-os" class="toggled" onclick="os='win';wsS('O:win');uM()">WIN</button>
@@ -145,7 +145,7 @@ input[type=number] { background:#000; color:#0f0; border:1px solid #0f0; width:4
         <button id="mod-shift" onmousedown="mD('shift',this)" onmouseup="mU('shift',this)">SHIFT</button>
         <button onclick="oM()" style="background:#050;border-color:#0f0;color:#fff;flex:3">MACROS</button>
     </div>
-    <button style="flex:none;width:100%;color:#65e8cc" onclick="location.href='/game'">GAMEPAD · 1–2 PLAYERS</button>
+    <button style="flex:none;width:100%;color:#65e8cc" onclick="location.href='/game'">GAMEPAD · 1–4 PLAYERS</button>
     <textarea id="ta" placeholder="Type here..."></textarea>
     <div id="pad-wrap">
         <div id="pad" style="flex:1; background:#0a0a0a; border:1px solid #333; display:flex; align-items:center; justify-content:center; color:#222; border-radius:8px 8px 0 0; font-weight:bold; font-size:20px; touch-action:none;">TRACKPAD</div>
@@ -243,6 +243,8 @@ ws.onmessage = e => {
         toggle.classList.toggle('toggled',transport==='ble');
         toggle.innerText = transport==='ble'?'ON':'OFF';
         toggle.disabled = playing==='1';
+        document.getElementById('playing').textContent = transport==='ble'
+            ? 'BLE game · Keyboard paused' : 'USB game · Keyboard and trackpad available';
         document.getElementById('playing').hidden = !toggle.disabled;
         return;
     }
@@ -570,12 +572,17 @@ bool handlePad(AsyncWebSocketClient* client, void* arg, uint8_t* data, size_t le
         client->text(String("Mode:") + (isBleMode ? "ble:" : "usb:") + (pads.active() ? "1" : "0"));
     }
     if (frame->opcode != WS_TEXT || !frame->final || frame->index || frame->len != len ||
-        len < 2 || memcmp(data, "G:", 2)) return pads.active();
+        len < 2 || data[1] != ':') return pads.active();
+    if (data[0] != 'G') {
+        if (!pads.active()) return false;
+        return !allowGameRemote(data, len, isBleMode);
+    }
 
     uint32_t id = client->id();
-    if (len == 6 && !memcmp(data + 2, "join", 4)) {
-        if (!pads.active()) activeDriver->releaseAll();
-        int player = pads.join(id, millis());
+    if ((len == 6 || (len == 7 && data[6] >= '0' && data[6] <= '4')) &&
+        !memcmp(data + 2, "join", 4)) {
+        if (isBleMode && !pads.active()) activeDriver->releaseAll();
+        int player = pads.join(id, millis(), !isBleMode, len == 7 ? data[6] - '0' : 0);
         client->text(String("G:") + player + (isBleMode ? ":BLE" : ":USB"));
     } else if (len == 5 || (len == 9 && !isBleMode)) {
         // Three hex digits for buttons, optionally two biased bytes for X/Y.
@@ -594,7 +601,7 @@ bool handlePad(AsyncWebSocketClient* client, void* arg, uint8_t* data, size_t le
             if (x > 127 || y > 127) return true;
             mask >>= 16;
         }
-        if (!pads.update(id, mask, millis(), *activeDriver, analog, x, y))
+        if (!pads.update(id, mask, millis(), *activeDriver, !isBleMode, x, y))
             client->text("G:expired");
     }
     return true;
@@ -604,7 +611,7 @@ void setup() {
     Serial.begin(115200);
     FastLED.addLeds<WS2812, LED_DI_PIN, GRB>(leds, NUM_LEDS);
     leds[0] = CRGB::Red; FastLED.show();
-    WiFi.mode(WIFI_AP); WiFi.softAP(ssid);
+    WiFi.mode(WIFI_AP); WiFi.softAP(ssid, nullptr, 1, 0, 6);
     dnsServer.start(53, "*", IPAddress(192, 168, 4, 1));
     usbDriver.begin();
     bleDriver.begin();
@@ -646,6 +653,6 @@ void loop() {
             ws.textAll(String("Mode:") + (isBleMode ? "ble:" : "usb:") + (playing ? "1" : "0"));
         }
     }
-    dnsServer.processNextRequest(); ws.cleanupClients();
+    dnsServer.processNextRequest(); ws.cleanupClients(6);
     static uint32_t last = 0; if(millis() - last > 50) { last = millis(); updateDisplay(); }
 }

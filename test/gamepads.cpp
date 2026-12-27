@@ -2,9 +2,9 @@
 #include <cassert>
 #include <set>
 
-struct Report { int x, y, buttons; } reports[2];
-bool sendStick(int player, int8_t x, int8_t y, uint8_t buttons) {
-    reports[player] = {x,y,buttons};
+struct Report { int x, y, buttons, hat; } reports[4];
+bool sendStick(int player, int8_t x, int8_t y, uint8_t buttons, uint8_t hat) {
+    reports[player] = {x,y,buttons,hat};
     return true;
 }
 
@@ -15,6 +15,15 @@ struct Keyboard {
 };
 
 int main() {
+    auto remote = [](const char* msg, bool ble) {
+        return allowGameRemote(reinterpret_cast<const uint8_t*>(msg), strlen(msg), ble);
+    };
+    for (auto msg : {"M:1,2", "C:l", "D:r", "U:r", "W:1"})
+        assert(remote(msg, false) && remote(msg, true));
+    for (auto msg : {"K:q", "B:1", "E:1", "H:ctrl,1", "P:shift", "A:arrowup"})
+        assert(remote(msg, false) && !remote(msg, true));
+    for (auto msg : {"A:macro", "T:ble", "I:img", "B:list", "V:paste", "A:arrowupx"})
+        assert(!remote(msg, false) && !remote(msg, true));
     Keyboard k;
     GamePads pads;
     assert(!pads.active());
@@ -34,13 +43,27 @@ int main() {
     assert(k.keys == std::set<char>({'2'}));
     pads.cleanup(3000, k);
     assert(!pads.active() && k.keys.empty());
-    assert(pads.join(11, 0) == 1 && pads.join(12, 0) == 2);
+    k.press('w'); // held on the independent remote
+    assert(pads.join(14, 0, true, 4) == 4);
+    assert(!pads.join(15, 0, true, 4));
+    for (int i = 1; i <= 3; ++i) assert(pads.join(10+i, 0, true) == i);
+    assert(!pads.join(15, 0, true));
+    pads.update(13, 25, 0, k, true);
+    pads.update(14, 4090, 0, k, true);
+    assert(reports[2].hat == 2 && reports[2].buttons == 1);
+    assert(reports[3].hat == 4 && reports[3].buttons == 255);
+    assert(hatDirection(15) == 0);
     pads.update(11, 16, 0, k, true, -89, 0);
     pads.update(12, 32, 0, k, true, 0, 127);
-    assert(k.keys.empty() && reports[0].x == -89 && reports[0].buttons == 1);
+    assert(k.keys == std::set<char>({'w'}) && reports[0].x == -89 && reports[0].buttons == 1);
     pads.cleanup(1, k, 11);
     assert(!reports[0].x && !reports[0].buttons && reports[1].y == 127);
-    pads.cleanup(1500, k);
+    assert(reports[2].hat == 2 && reports[3].buttons == 255);
+    assert(pads.join(15, 1, true) == 1);
+    pads.cleanup(1501, k);
+    assert(!pads.active() && !reports[2].hat && !reports[3].buttons);
+    assert(k.keys == std::set<char>({'w'}));
+    k.release('w');
     assert(!reports[1].y && !reports[1].buttons);
     std::set<char> all;
     for (int p = 1; p <= 2; ++p) {

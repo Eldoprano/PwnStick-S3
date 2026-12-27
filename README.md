@@ -26,11 +26,17 @@ Built specifically for the **LILYGO® T-Dongle-S3** (ESP32-S3). It lets you cont
 ### 3. Media Beaming Engine
 *   **Image & GIF Uploader:** Upload, crop, and beam static images or animated GIFs directly from your browser to the dongle's LCD screen. Full support for zooming, rotating, and panning before uploading.
 
-### 4. Phone gamepads for one or two players
+### 4. Phone gamepads for up to four players
 
 Connect each phone to **PwnStick** over Wi-Fi. Open **http://192.168.4.1/game** in a regular browser or tap **Gamepad** on the remote. USB is the default PC connection. For Bluetooth, pair the PC and select BLE Mode before anyone joins. Both phones still use Wi-Fi.
 
-The first two pages get Player 1 and Player 2. Check the number after reconnecting. Rotate to landscape and tap **Fullscreen** where supported. Slide across the D-pad for diagonals and hold multiple buttons at once. Exit on both phones to resume the keyboard, trackpad and other remote commands. A hidden page gives up its slot. A silent connection times out after 1.5 seconds.
+**USB supports four independent gamepads.** Leave the player menu on Auto for the first free slot, or select P1–P4. A busy slot stays with its current player. Choosing a new slot releases your previous one. A hidden page gives up its slot and a silent connection times out after 1.5 seconds.
+
+In your emulator, assign a generic USB HID gamepad to each player. Press A on one phone at a time to identify each device. Bind the D-pad (hat switch) for Classic or Retro, and X/Y for Analog. If you previously used keyboard bindings for Classic or Retro over USB, switch those profiles to gamepad input.
+
+Your physical keyboard and mouse remain available. For the dongle's web keyboard and trackpad, open **http://192.168.4.1/** on another device while playing over USB. The access point allows six clients. Macros, paste, uploads and transport switching stay paused until all players leave.
+
+Rotate to landscape and tap **Fullscreen** where supported. Slide across the D-pad for diagonals and hold multiple buttons at once.
 
 Choose a layout on each phone using the menu above the controls.
 
@@ -38,7 +44,7 @@ Choose a layout on each phone using the menu above the controls.
 - **Retro** keeps the D-pad, two larger A/B buttons, Select and Start.
 - **Analog · USB** sends a real stick and eight buttons through the player's USB HID gamepad. Choose a generic gamepad in your emulator and bind X/Y and buttons 1–8 (A, B, X, Y, L, R, Select, Start). Some systems number buttons from 0. Move from the center toward the rim for progressively stronger input. The center has a small dead zone and releasing the stick returns it to neutral. Each axis spans −127 to +127. The Bluetooth driver supports only the digital layouts.
 
-For Classic and Retro, select keyboard input in your emulator and bind the buttons below. Numbers use the top row. The PC sees one keyboard with six simultaneous keys total. Additional held buttons take effect as keys free up.
+**Bluetooth supports two players** using Classic or Retro. The web trackpad stays available, and web typing pauses while players share the keyboard. Select keyboard input in your emulator and bind the buttons below. Numbers use the top row. The PC sees one keyboard with six simultaneous keys total. Additional held buttons take effect as keys free up.
 
 | Control | Player 1 | Player 2 |
 | --- | --- | --- |
@@ -47,7 +53,7 @@ For Classic and Retro, select keyboard input in your emulator and bind the butto
 | L / R | M / N | F / R |
 | Select / Start | 1 / 2 | 9 / 0 |
 
-**Security:** The existing access point has no password. Anyone nearby can join, and the regular remote can control your PC when no gamepad is active. Use only in a trusted setting.
+**Security:** The existing access point has no password. Anyone nearby can join and use the remote, including during USB games. Use only in a trusted setting.
 
 ---
 

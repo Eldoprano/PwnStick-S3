@@ -54,7 +54,9 @@ background:radial-gradient(circle at 42% 30%,#495976,#212b40);box-shadow:0 5px 1
 <button class="top" data-bit="6">X</button><button class="left" data-bit="7">Y</button>
 </div>
 </section>
-<footer><button data-bit="10">SELECT</button><button data-bit="11">START</button></footer>
+<footer><select id="seat" aria-label="Player slot">
+<option value="">Auto</option><option value="1">P1</option><option value="2">P2</option>
+<option value="3">P3</option><option value="4">P4</option></select><button data-bit="10">SELECT</button><button data-bit="11">START</button></footer>
 </main>
 <script>
 const statusLine=document.querySelector('output'), full=document.querySelector('#full');
@@ -93,16 +95,26 @@ function clearPad(){
   knob.style.transform='none';
   held=-1;refresh();
 }
+const seat=document.querySelector('#seat');
+seat.onchange=()=>{
+  leave();
+  statusLine.textContent='Joining…';
+  connect();
+};
 function connect(){
   clearTimeout(retry);
   if(document.hidden || (socket && socket.readyState<2)) return;
   const ws=socket=new WebSocket('ws://'+location.host+'/ws');
-  ws.onopen=()=>ws.send('G:join');
+  ws.onopen=()=>ws.send('G:join'+seat.value);
   ws.onmessage=({data})=>{
     if(ws!==socket) return;
     if(!data.startsWith("G:")) return;
     const [,player,mode]=data.split(':');
-    ready=player==='1'||player==='2';
+    if(mode){
+      seat.options[3].disabled=seat.options[4].disabled=mode==='BLE';
+      if(mode==='BLE' && Number(seat.value)>2) seat.value='';
+    }
+    ready=/^[1-4]$/.test(player);
     if(ready){
       layout.options[2].disabled=mode!=='USB';
       if(mode!=='USB' && layout.value==='analog'){
@@ -112,8 +124,8 @@ function connect(){
     }
     else {
       clearPad();
-      statusLine.textContent=player==='0'?'Both slots busy':'Rejoining…';
-      retry=setTimeout(()=>{if(ws.readyState===1) ws.send('G:join')},1000);
+      statusLine.textContent=player==='0'?(seat.value?'P'+seat.value+' busy':'All slots busy'):'Rejoining…';
+      retry=setTimeout(()=>{if(ws.readyState===1) ws.send('G:join'+seat.value)},1000);
     }
   };
   ws.onclose=()=>{

@@ -13,10 +13,16 @@ async function test(browser) {
         if (message === 'G:join') {
             ws.send('G:1:USB');
             ws.send('Mode:usb:1');
-        } else last = message;
+        } else if (message === 'G:join3') ws.send('G:0:USB');
+        else if (message === 'G:join4') ws.send('G:4:USB');
+        else last = message;
     }));
     await page.goto('http://test/game');
     await page.waitForSelector('text=Player 1');
+    await page.selectOption('#seat', '3');
+    await page.waitForSelector('text=P3 busy');
+    await page.selectOption('#seat', '4');
+    await page.waitForSelector('text=Player 4');
     const session = await page.context().newCDPSession(page);
     async function point(selector, x, y, id) {
         const box = await page.locator(selector).boundingBox();
