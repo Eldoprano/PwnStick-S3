@@ -30,19 +30,19 @@ Built specifically for the **LILYGO® T-Dongle-S3** (ESP32-S3). It lets you cont
 
 Connect each phone to **PwnStick** over Wi-Fi. Open **http://192.168.4.1/game** in a regular browser or tap **Gamepad** on the remote. USB is the default PC connection. For Bluetooth, pair the PC and select BLE Mode before anyone joins. Both phones still use Wi-Fi.
 
-**USB supports four independent gamepads.** Leave the player menu on Auto for the first free slot, or select P1–P4. A busy slot stays with its current player. Choosing a new slot releases your previous one. A hidden page gives up its slot and a silent connection times out after 1.5 seconds.
+**USB supports four independent gamepads.** Tap the gear to open **Controller settings**. Leave the player menu on Auto for the first free slot, or select P1–P4. A busy slot stays with its current player. Choosing a new slot releases your previous one. A hidden page gives up its slot and a silent connection times out after 1.5 seconds.
 
 In your emulator, assign a generic USB HID gamepad to each player. Press A on one phone at a time to identify each device. Bind the D-pad (hat switch) for Classic or Retro, and X/Y for Analog. If you previously used keyboard bindings for Classic or Retro over USB, switch those profiles to gamepad input.
 
 Your physical keyboard and mouse remain available. For the dongle's web keyboard and trackpad, open **http://192.168.4.1/** on another device while playing over USB. The access point allows six clients. Macros, paste, uploads and transport switching stay paused until all players leave.
 
-Rotate to landscape and tap **Fullscreen** where supported. Slide across the D-pad for diagonals and hold multiple buttons at once.
+Rotate to landscape and choose **Fullscreen** in settings where supported. In Classic and Retro, slide your thumb between directions without lifting it. The center is neutral and the corners give diagonals. You can hold an action button with your other thumb.
 
-Tap the vibrating phone icon beside **Start** to turn haptics off or back on. The browser remembers your choice when local storage is available. **N/A** means the browser has no vibration API. Supported phones give a short pulse on each new button press.
+Tap the gear, then **Haptics** to turn haptics off or back on. The browser remembers your choice when local storage is available. **N/A** means the browser has no vibration API. Supported phones give a short pulse on each new button press.
 
 During fullscreen play the controller requests landscape orientation and keeps the screen awake where supported. The dongle uses HTTP, so most browsers block the native screen wake lock. A small, silent looping video beside the player number may keep the screen on instead. If your phone still dims, adjust its display timeout. Exit fullscreen to stop the wake request and release the orientation lock.
 
-Choose a layout on each phone using the menu above the controls.
+Choose a layout in settings on each phone. Opening settings releases held controls and keeps your player slot. Tap **Done** to resume.
 
 - **Classic** uses the D-pad, A/B/X/Y, shoulders, Select and Start.
 - **Retro** keeps the D-pad, two larger A/B buttons, Select and Start.
